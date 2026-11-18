@@ -1,6 +1,6 @@
 # albumlog
 
-A small offline album log for the terminal, like a personal, private RateYourMusic. It keeps two plain text files:
+A small offline album log for the terminal, like a personal, private anti-RateYourMusic. It keeps two plain text files:
 
 - **The log:** albums you listened to, with year, first or last listen, favorite, format, genres, countries and a note.
 - **The wishlist:** albums you plan to listen to, with an optional priority star and a note.
