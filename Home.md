@@ -2,10 +2,12 @@
 
 A small offline album log for the terminal, like a personal, private anti-RateYourMusic. It keeps two plain text files:
 
-- **The log:** albums you listened to, with year, first or last listen, favorite, format, genres, countries and a note.
+- **The log:** every time you listened to an album, with year, first or last listen, favorite, format, genres, countries and a note.
 - **The wishlist:** albums you plan to listen to, with an optional priority star and a note.
 
 There is no account, no network access and no database. Everything is stored in tab-separated text files that you can read, edit and back up yourself.
+
+This page is the full guide. For a quick reference in the terminal, run `albumlog -h`, which covers the same commands, options and rules in compact form.
 
 ## Contents
 
@@ -13,11 +15,14 @@ There is no account, no network access and no database. Everything is stored in 
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Quick start](#quick-start)
+- [How logging works](#how-logging-works)
 - [Adding an album](#adding-an-album)
+- [Editing and removing](#editing-and-removing)
 - [Browsing the log](#browsing-the-log)
 - [Summaries and stats](#summaries-and-stats)
 - [The wishlist](#the-wishlist)
 - [Fields in detail](#fields-in-detail)
+- [Typing at the prompts](#typing-at-the-prompts)
 - [Data files](#data-files)
 - [Using a spreadsheet](#using-a-spreadsheet)
 - [Command reference](#command-reference)
@@ -26,8 +31,10 @@ There is no account, no network access and no database. Everything is stored in 
 
 ## Features
 
-- Log albums with artist, album, year, listen type, favorite, format, genres, countries, note and date.
+- Log an album every time you hear it. The list still shows each album once, with a count of how many times you logged it.
+- Fuzzy search of your logged albums when you add: pick one to log it again in a few keystrokes.
 - Boxed, paged tables that you can sort and filter from the keyboard.
+- Sort by most logged, date, artist, album, year or favorite, and filter by format, genre, country and more.
 - Fuzzy country picker with fzf. The file stores only ISO 3166-1 alpha-2 codes.
 - A separate wishlist with a priority star, a random pick and a one-step move into the log.
 - Summaries per artist, year, genre, country and format, plus a `stats` overview.
@@ -36,7 +43,7 @@ There is no account, no network access and no database. Everything is stored in 
 ## Requirements
 
 - Python 3.8 or newer. It uses only the standard library.
-- Optional: [fzf](https://github.com/junegunn/fzf), for the country menu.
+- Optional but recommended: [fzf](https://github.com/junegunn/fzf). It powers the logged-album search in `add` and the country menu. Without it, you type artist, album and countries instead.
 - A terminal with a UTF-8 locale. The tables use box-drawing characters, and the favorite and priority marks are ♥ and ★.
 
 ## Installation
@@ -55,6 +62,7 @@ albumlog -h
 To install fzf (optional):
 
 ```bash
+sudo pacman -S fzf       # Arch
 sudo apt install fzf     # Debian, Ubuntu
 brew install fzf         # macOS
 ```
@@ -64,8 +72,10 @@ The data folder, `~/.local/share/albumlog/`, is created the first time you save 
 ## Quick start
 
 ```bash
-albumlog add          # log an album you listened to
-albumlog              # browse the log
+albumlog add          # log an album: pick a logged one, or Esc for a new one
+albumlog              # browse your albums
+albumlog -s times     # most logged albums first
+albumlog --all        # every single entry
 albumlog stats        # totals for the log and the wishlist
 albumlog wish add     # add an album to the wishlist
 albumlog wish pick    # pick something to listen to
@@ -74,16 +84,67 @@ albumlog wish done 3  # move wishlist entry 3 into the log
 
 Running `albumlog` with no command is the same as `albumlog list`.
 
+## How logging works
+
+Log an album **every time you listen to it**. Each time adds one entry with its own date. Nothing is refused or overwritten.
+
+The list stays tidy because it shows **each album once**:
+
+- The row is the **first entry** of the album, so the `Date` column is the first time you logged it.
+- The `Logged` column counts how many entries the album has.
+- `albumlog -s times` sorts from most logged to least logged. Add `-r` for the reverse.
+- `albumlog --all` (or `-a`) shows every entry, each with its own date.
+
+Example:
+
+```
+┌───┬────────────┬──────────────┬──────────┬──────┬────────┬────────┬───┬────────┐
+│ # │ Date       │ Artist       │ Album    │ Year │ Logged │ Listen │ ♥ │ Format │
+├───┼────────────┼──────────────┼──────────┼──────┼────────┼────────┼───┼────────┤
+│ 1 │ 2026-11-17 │ Dinosaur Jr. │ Dinosaur │ 1985 │      3 │ first  │ ♥ │ vinyl  │
+└───┴────────────┴──────────────┴──────────┴──────┴────────┴────────┴───┴────────┘
+```
+
+(The real table has more columns: genre, country and note.)
+
+### Logging an album you already logged
+
+Run `albumlog add`. fzf opens with every album you have logged, one per line, with how many times you logged it and the last date:
+
+```
+Dinosaur Jr. - Dinosaur  (3x, last 2026-11-19)
+```
+
+Type to search, then:
+
+| Key   | Result                                      |
+|-------|---------------------------------------------|
+| Enter | Log the selected album again                |
+| Esc   | Log a new album instead                     |
+
+Without fzf, or when the log is empty, you type the artist and album. If they match a logged album (capitals don't matter), the same repeat flow runs.
+
+For a repeat listen, the script:
+
+1. prints the saved details and how many times you logged the album, with the first and last dates,
+2. asks about each saved field, one at a time: **favorite, format, genres and countries**. The question is, for example, `Format: vinyl. Change it? [y/N]`. The default is no, so Enter (or `n`) keeps the saved value and moves on. Type `y` to open the normal prompt, with the saved value as the default,
+3. shows the saved **note** and asks `Add a new note? [y/N]`. The default is no. If you say yes, your text is added after the old one, separated by ` | `, so the old note is never erased,
+4. uses **today's date** automatically, and tells you which time this is, for example `logging it for the 3rd time on 2026-11-25`.
+
+Artist, album and year are not asked again. If one of them was entered wrongly, correct it in `log.tsv` (see [Editing by hand](#editing-by-hand)) or with `albumlog edit ID`.
+
+Details are the same on every entry of an album. If you change them while logging, the change is saved on all of its entries, so the list never disagrees with itself. This means the note belongs to the album, not to a single listen.
+
 ## Adding an album
 
-`albumlog add` asks for each field in this order. The text in brackets is the default, so you can press Enter to accept it.
+For a new album (Esc in fzf), `albumlog add` asks for each field in this order. The text in brackets is the default, so you can press Enter to accept it.
 
 | Prompt        | Required | Notes                                                  |
 |---------------|----------|--------------------------------------------------------|
 | Artist        | yes      |                                                        |
 | Album         | yes      |                                                        |
+| Listen        | yes      | `f` for first, `l` for last. See [Listen](#listen).    |
 | Year          | yes      | Release year, between 1000 and next year.              |
-| Listen        | yes      | `f` for first, `l` for last. Skipped for repeat albums.|
 | Favorite?     | yes      | `y` or `n`. The default is `n`.                        |
 | Format        | yes      | `digital` by default. See [Format](#format).           |
 | Genres        | no       | Comma-separated.                                       |
@@ -91,46 +152,44 @@ Running `albumlog` with no command is the same as `albumlog list`.
 | Note          | no       | Free text.                                             |
 | Date          | yes      | `YYYY-MM-DD`. The default is today.                    |
 
-### Repeat albums
-
-If the same artist and album are already in the log (matching ignores capitals), the script:
-
-- does not ask first or last, and saves the entry as a **last** listen,
-- prefills the year, format, genres and countries from the earlier entry, so you can press Enter through them.
-
-A record of the first listen and a later one are two separate entries.
-
-### Editing and removing
+## Editing and removing
 
 ```bash
-albumlog edit 12     # asks the same questions, with current values as defaults
-albumlog fav 12      # toggle the favorite heart
-albumlog rm 12       # remove, after a confirmation
+albumlog edit 12     # edit entry 12
+albumlog fav 12      # toggle the favorite heart for the whole album
+albumlog rm 12       # remove an entry, or all entries of the album
 ```
 
-While editing, Enter keeps the current value. For optional fields (genres, countries and note), type `-` to clear the value.
+- **`edit`:** it asks every field, including artist, album and year, with the current values as defaults (Enter keeps a value). For optional fields (genres, countries and note), type `-` to clear the value. The date and listen type change only that entry. The other fields, including the artist and album names, are applied to every entry of the album. Unlike a repeat listen, `edit` can replace the note.
+- **`fav`:** the heart is switched for every entry of the album.
+- **`rm`:** if the album has only one entry, you confirm with `y`. If it has several, you choose: `o` removes only that entry, `a` removes all of them, `c` cancels.
+
+The `#` shown in the normal list is the number of the album's **first entry**. Use `albumlog --all` to see the number of each entry.
 
 ## Browsing the log
 
 ```bash
-albumlog                         # everything, newest first
+albumlog                         # one row per album, newest first
+albumlog -s times                # most logged first
+albumlog -s times -r             # least logged first
+albumlog --all                   # every entry, each with its own date
 albumlog -f                      # favorites only
-albumlog -F vinyl                # only entries heard on vinyl
-albumlog -l first                # only first listens
-albumlog -t "indie rock"         # only entries with that genre
+albumlog -F vinyl                # only albums heard on vinyl
+albumlog -l first                # only albums whose first entry is a first listen
+albumlog -t "indie rock"         # only albums with that genre
 albumlog -c japan -s year        # only that country, sorted by year
 albumlog -g dinosaur             # text search
 albumlog -n 15                   # 15 rows per page
+albumlog -f -F vinyl -c jp       # filters can be combined
 ```
-
-Filters can be combined, for example `albumlog -f -F vinyl -c jp`.
 
 | Option             | Meaning                                                              |
 |--------------------|----------------------------------------------------------------------|
-| `-s`, `--sort`     | `date` (default), `artist`, `album`, `year` or `fav`                 |
+| `-s`, `--sort`     | `date` (default), `times`, `artist`, `album`, `year` or `fav`        |
 | `-r`, `--reverse`  | Reverse the order                                                    |
+| `-a`, `--all`      | Show every entry instead of one row per album                        |
 | `-f`               | Favorites only                                                       |
-| `-l`               | `first` or `last` listens only                                       |
+| `-l`               | `first` or `last`: filter by the listen type of the row              |
 | `-F`               | One format: digital, vinyl, CD or cassette                           |
 | `-t`               | One genre. It must match a whole tag, so `rock` does not match `post-rock`. |
 | `-c`               | One country, as a code or a name (`jp` or `japan`)                   |
@@ -138,21 +197,24 @@ Filters can be combined, for example `albumlog -f -F vinyl -c jp`.
 | `-n`               | Rows per page. The default fits the terminal.                        |
 | `--no-page`        | Print everything once, without the navigation prompt                 |
 
+Sort directions: `date`, `times` and `fav` start with the highest or newest first. The others start from A to Z or oldest first. `-r` flips any of them.
+
 ### Navigation keys
 
 In a terminal, the list is paged. At the prompt, type one of:
 
-| Key          | Action                  |
-|--------------|-------------------------|
-| `n` or Enter | Next page               |
-| `p`          | Previous page           |
-| `d`          | Sort by date            |
-| `f`          | Favorites first         |
-| `a`          | Sort by artist          |
-| `b`          | Sort by album           |
-| `y`          | Sort by year            |
+| Key          | Action                    |
+|--------------|---------------------------|
+| `n` or Enter | Next page                 |
+| `p`          | Previous page             |
+| `d`          | Sort by date              |
+| `f`          | Favorites first           |
+| `a`          | Sort by artist            |
+| `b`          | Sort by album             |
+| `y`          | Sort by year              |
+| `t`          | Most logged first         |
 | `r`          | Reverse the current order |
-| `q`          | Quit                    |
+| `q`          | Quit                      |
 
 When the output is piped, for example `albumlog | less`, the script prints one full table with no prompt.
 
@@ -182,14 +244,14 @@ All of them accept `-r` to reverse the order.
 How the numbers are counted:
 
 - **Albums:** distinct albums, so listening to one album twice counts once.
-- **Listens:** the number of entries.
-- **♥:** distinct albums with at least one favorite entry.
+- **Listens:** the number of entries, so every time you logged an album counts.
+- **♥:** distinct albums marked as favorite.
 
 ### `stats`
 
 `albumlog stats` (or `albumlog --stats`) prints two boxes.
 
-- **Log:** entries, distinct albums, artists, favorite albums, first and last listens, albums per format, earliest and latest entry, top genre and top country.
+- **Log:** listens logged, distinct albums, artists, favorite albums, first and last listens, albums per format, the most logged album, earliest and latest entry, top genre and top country.
 - **Wishlist:** albums waiting, priority albums, the oldest one waiting, and how many wishlist albums are already in your log.
 
 ## The wishlist
@@ -214,10 +276,18 @@ How it works:
 
 - **Date added:** it is saved automatically and never asked. The default order is oldest first, so the list works like a queue.
 - **`wish add` checks:** an album already on the wishlist is refused. An album already in your log shows its last date and asks you to confirm.
-- **`wish done`:** it opens the normal `add` questions with artist, album and note prefilled. It saves the entry in the log first, then removes it from the wishlist, so an interruption cannot lose it.
+- **`wish done`:** it logs the album without opening the fzf search, because the album is already known. A new album gets the full questions, with artist, album and note prefilled. An album already in your log gets the repeat flow described above, and the wishlist note is not used. The entry is saved in the log first, then removed from the wishlist, so an interruption cannot lose it.
 - **Sort values:** `-s` accepts `added`, `priority`, `artist` and `album`.
 
 ## Fields in detail
+
+### Listen
+
+`first` or `last` tells whether an entry was the first time you heard the album.
+
+- It is only asked for new albums. Answer `f` if you are hearing it for the first time, or `l` if you had heard it before you started logging.
+- Every repeat entry is saved as `last`.
+- In the list, the `Listen` column shows the value of the album's first entry.
 
 ### Format
 
@@ -257,6 +327,12 @@ In the fzf menu, type part of a name or a code, press Tab to mark several countr
 - Common aliases work: `uk`, `usa`, `czech republic`, `turkey` and `ivory coast`.
 - England, Scotland, Wales and Northern Ireland have no code of their own and are saved as `GB`.
 
+### Note
+
+- A note is free text, shared by all entries of an album.
+- When you log an album again, the old note is kept. If you add a new one, it is appended after ` | `.
+- `albumlog edit ID` can replace or clear the note.
+
 ### Symbols
 
 - ♥ marks a favorite in the log.
@@ -266,18 +342,22 @@ The two symbols are different on purpose, so you don't mix them up.
 
 ### Date
 
-Dates are saved as `YYYY-MM-DD`, with no time. Entries from the same day keep the order in which you added them.
+Dates are saved as `YYYY-MM-DD`, with no time. Each entry has its own date. A repeat listen uses today's date automatically. In the normal list, the date is the album's first entry. Entries from the same day keep the order in which you added them. To backdate an entry, use `albumlog edit ID`.
+
+## Typing at the prompts
+
+Arrow keys, Home and End move the cursor, Backspace and Delete work anywhere in the line, and Up and Down recall earlier answers from the current run. This needs the `readline` module, which is included with Python on Linux and macOS.
 
 ## Data files
 
 Files are stored in `~/.local/share/albumlog/`.
 
-| File           | Content                      |
-|----------------|------------------------------|
-| `log.tsv`      | Albums you listened to       |
-| `wishlist.tsv` | Albums you plan to listen to |
+| File           | Content                         |
+|----------------|---------------------------------|
+| `log.tsv`      | Every time you logged an album  |
+| `wishlist.tsv` | Albums you plan to listen to    |
 
-Both are UTF-8 text with one tab-separated row per entry and a header row.
+Both are UTF-8 text with one tab-separated row per entry and a header row. In `log.tsv`, **one row is one listen**. The grouped list is built when the script runs, so the file keeps your complete history.
 
 `log.tsv` columns:
 
@@ -291,15 +371,16 @@ date  artist  album  year  listen  favorite  format  genre  country  note
 added  artist  album  priority  note
 ```
 
-Example row in `log.tsv`:
+Example rows in `log.tsv` (the same album logged twice):
 
 ```
-2026-11-18	Dinosaur Jr.	Dinosaur	1985	first	yes	vinyl	indie rock, noise pop	US	Great debut
+2026-11-17	Dinosaur Jr.	Dinosaur	1985	first	yes	vinyl	indie rock, noise pop	US	Great debut
+2026-11-19	Dinosaur Jr.	Dinosaur	1985	last	yes	vinyl	indie rock, noise pop	US	Great debut
 ```
 
 ### Editing by hand
 
-You can edit the files in any text editor. Keep these rules:
+You can edit the files in any text editor. This is also how you correct a wrongly entered artist, album or year. Keep these rules:
 
 - Keep the header row and separate every value with a single tab character.
 - Use `yes` or `no` for `favorite` and `priority`.
@@ -307,6 +388,7 @@ You can edit the files in any text editor. Keep these rules:
 - Use one of `digital`, `vinyl`, `CD` or `cassette` for `format`. Common spellings such as `lp` or `cd` are corrected when the file is loaded.
 - Write countries as uppercase codes: `JP, US`.
 - Keep each entry on one line. When the script saves, it collapses tabs and line breaks inside values to single spaces.
+- Entries of the same album are grouped by artist and album name, ignoring capitals. When you correct a name, change it on every row of that album.
 
 ### Safety and backups
 
@@ -333,17 +415,17 @@ There is no export command, because the data files are already spreadsheet-ready
 albumlog [command] [options]
 ```
 
-| Command               | Description                                             |
-|-----------------------|---------------------------------------------------------|
-| `add`                 | Add an entry to the log                                 |
-| `list`                | Browse the log (the default command)                    |
-| `edit ID`             | Edit an entry                                           |
-| `fav ID`              | Toggle the favorite heart                               |
-| `rm ID`               | Remove an entry after confirmation                      |
-| `artists`             | Summary per artist                                      |
-| `years`               | Summary per year                                        |
-| `tags [kind]`         | Summary per `genre` (default), `country` or `format`    |
-| `stats`               | Totals for the log and the wishlist (also `--stats`)    |
+| Command               | Description                                              |
+|-----------------------|----------------------------------------------------------|
+| `add`                 | Log an album: pick a logged one with fzf, or Esc for new |
+| `list`                | Browse your albums (the default command)                 |
+| `edit ID`             | Edit an entry; album details apply to all its entries    |
+| `fav ID`              | Toggle the favorite heart for the album                  |
+| `rm ID`               | Remove an entry, or all entries of the album             |
+| `artists`             | Summary per artist                                       |
+| `years`               | Summary per year                                         |
+| `tags [kind]`         | Summary per `genre` (default), `country` or `format`     |
+| `stats`               | Totals for the log and the wishlist (also `--stats`)     |
 | `wish [command]`      | The wishlist: `list`, `add`, `edit`, `star`, `rm`, `done`, `pick` |
 
 Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wish -h` for a single command.
@@ -351,6 +433,10 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 ## Limitations
 
 - **IDs are row positions.** The `#` number is not saved in the file. It is counted each time the script runs, so it can change after a removal. For example, after `albumlog rm 3`, entries 4, 5 and 6 become 3, 4 and 5. Check the `#` column before using `fav`, `edit`, `rm` or `wish star`.
+- **The list shows the first entry.** The `#` of an album is its first entry's number. Use `albumlog --all` to find the number of a specific listen.
+- **Notes belong to the album.** A note is shared by all entries of an album, not kept per listen.
+- **Merging by renaming.** If you rename an album so that it matches another logged album, the two are listed as one.
+- **Artist and album spelling.** A repeat is recognized by exact name (ignoring capitals), so a typo creates a separate album. Fix it in `log.tsv`.
 - **No time of day.** Only the date is stored.
 - **No rating.** This is intentional.
 - **Single user.** There is no locking, so avoid running two write commands at the same moment.
@@ -361,8 +447,13 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 | Problem                                   | What to do                                                                 |
 |-------------------------------------------|----------------------------------------------------------------------------|
 | `albumlog: command not found`             | Add `~/.local/bin` to your `PATH`, and check that the file is executable.  |
+| `add` asks for artist and album instead of opening fzf | fzf is not installed, or the log is empty. Install fzf, or type the names. |
+| I pressed Enter in fzf but got the new-album questions | Nothing matched your search, so it counts as Esc. Clear the search and pick a line. |
 | `y` at the country prompt shows no menu   | fzf is not installed. Type codes or names instead, or install fzf.         |
 | `unknown: ...` at the country prompt      | The name or code was not recognized. Use the fzf menu or a 2-letter code.  |
+| An album is not recognized as a repeat    | Artist or album is spelled differently. Matching ignores capitals only. Fix the spelling in `log.tsv` or with `edit`. |
+| An album shows `Logged 1` after logging twice | The two entries are spelled differently. Run `albumlog --all` to compare them. |
+| Arrow keys print `^[[D`                   | The `readline` module is missing. It is loaded at the top of current versions of the script. |
 | Table borders look misaligned             | Your terminal may draw ♥ or ★ wider than one cell. Change `HEART` or `STAR` at the top of the script to a plain character such as `*`. |
 | `no entries`                              | The log is empty, or the filters match nothing. Remove a filter or add an entry. |
 | Accents look wrong in a spreadsheet       | Choose UTF-8 as the file encoding when opening the file.                   |
