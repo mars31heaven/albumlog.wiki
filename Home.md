@@ -32,6 +32,7 @@ This page is the full guide. For a quick reference in the terminal, run `albumlo
 ## Features
 
 - Log an album every time you hear it. The list still shows each album once, with a count of how many times you logged it.
+- Only artist and album are required. Everything else can be skipped.
 - Fuzzy search of your logged albums when you add: pick one to log it again in a few keystrokes.
 - Boxed, paged tables that you can sort and filter from the keyboard.
 - Sort by most logged, date, artist, album, year or favorite, and filter by format, genre, country and more.
@@ -141,14 +142,14 @@ For a new album (Esc in fzf), `albumlog add` asks for each field in this order. 
 
 | Prompt        | Required | Notes                                                  |
 |---------------|----------|--------------------------------------------------------|
-| Artist        | yes      |                                                        |
+| Artist        | yes      | The only required fields, with Album.                  |
 | Album         | yes      |                                                        |
 | Listen        | yes      | `f` for first, `l` for last. See [Listen](#listen).    |
-| Year          | yes      | Release year, between 1000 and next year.              |
+| Year          | no       | Release year, between 1000 and next year. Enter skips. |
 | Favorite?     | yes      | `y` or `n`. The default is `n`.                        |
 | Format        | yes      | `digital` by default. See [Format](#format).           |
 | Genres        | no       | Comma-separated.                                       |
-| Countries     | no       | Press `y` for the fzf menu, or type codes or names.    |
+| Countries     | no       | Enter opens the fzf menu, `s` skips, or type codes or names. |
 | Note          | no       | Free text.                                             |
 | Date          | yes      | `YYYY-MM-DD`. The default is today.                    |
 
@@ -160,7 +161,7 @@ albumlog fav 12      # toggle the favorite heart for the whole album
 albumlog rm 12       # remove an entry, or all entries of the album
 ```
 
-- **`edit`:** it asks every field, including artist, album and year, with the current values as defaults (Enter keeps a value). For optional fields (genres, countries and note), type `-` to clear the value. The date and listen type change only that entry. The other fields, including the artist and album names, are applied to every entry of the album. Unlike a repeat listen, `edit` can replace the note.
+- **`edit`:** it asks every field, including artist, album and year, with the current values as defaults (Enter keeps a value). For optional fields (year, genres, countries and note), type `-` to clear the value. At the Countries prompt, Enter opens the chooser, so press `s` to keep the saved countries. The date and listen type change only that entry. The other fields, including the artist and album names, are applied to every entry of the album. Unlike a repeat listen, `edit` can replace the note.
 - **`fav`:** the heart is switched for every entry of the album.
 - **`rm`:** if the album has only one entry, you confirm with `y`. If it has several, you choose: `o` removes only that entry, `a` removes all of them, `c` cancels.
 
@@ -246,6 +247,7 @@ How the numbers are counted:
 - **Albums:** distinct albums, so listening to one album twice counts once.
 - **Listens:** the number of entries, so every time you logged an album counts.
 - **♥:** distinct albums marked as favorite.
+- **No year:** in `albumlog years`, albums without a release year are grouped under `?`.
 
 ### `stats`
 
@@ -281,6 +283,13 @@ How it works:
 
 ## Fields in detail
 
+### Year
+
+- Optional. Only artist and album are required.
+- Release year, between 1000 and next year.
+- Enter keeps the current value, and `-` clears it.
+- Albums without a year show a blank cell. They sort first when sorted by year and appear as `?` in `albumlog years`.
+
 ### Listen
 
 `first` or `last` tells whether an entry was the first time you heard the album.
@@ -314,10 +323,10 @@ At the Countries prompt:
 
 | You type                | Result                                                 |
 |-------------------------|--------------------------------------------------------|
-| `y`                     | Opens the fzf menu                                     |
+| Enter                   | Opens the fzf menu                                     |
+| `s`                     | Skips, or keeps the current value                      |
 | `jp, brazil`            | Codes or names are converted to codes                  |
 | `-`                     | Clears the current value                               |
-| Enter                   | Skips, or keeps the current value                      |
 
 In the fzf menu, type part of a name or a code, press Tab to mark several countries, press Enter to confirm, or press Esc to cancel. fzf starts empty, so choosing again replaces the old value.
 
@@ -387,6 +396,7 @@ You can edit the files in any text editor. This is also how you correct a wrongl
 - Use `first` or `last` for `listen`.
 - Use one of `digital`, `vinyl`, `CD` or `cassette` for `format`. Common spellings such as `lp` or `cd` are corrected when the file is loaded.
 - Write countries as uppercase codes: `JP, US`.
+- The `year` column can be empty.
 - Keep each entry on one line. When the script saves, it collapses tabs and line breaks inside values to single spaces.
 - Entries of the same album are grouped by artist and album name, ignoring capitals. When you correct a name, change it on every row of that album.
 
@@ -449,7 +459,7 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 | `albumlog: command not found`             | Add `~/.local/bin` to your `PATH`, and check that the file is executable.  |
 | `add` asks for artist and album instead of opening fzf | fzf is not installed, or the log is empty. Install fzf, or type the names. |
 | I pressed Enter in fzf but got the new-album questions | Nothing matched your search, so it counts as Esc. Clear the search and pick a line. |
-| `y` at the country prompt shows no menu   | fzf is not installed. Type codes or names instead, or install fzf.         |
+| Enter at the country prompt asks me to type instead of opening a menu | fzf is not installed. Type codes or names instead, or install fzf. |
 | `unknown: ...` at the country prompt      | The name or code was not recognized. Use the fzf menu or a 2-letter code.  |
 | An album is not recognized as a repeat    | Artist or album is spelled differently. Matching ignores capitals only. Fix the spelling in `log.tsv` or with `edit`. |
 | An album shows `Logged 1` after logging twice | The two entries are spelled differently. Run `albumlog --all` to compare them. |
