@@ -2,8 +2,8 @@
 
 A small offline album log for the terminal, like a personal, private anti-RateYourMusic. It keeps two plain text files:
 
-- **The log:** every time you listened to an album, with year, first or last listen, favorite, format, genres, countries and a note.
-- **The wishlist:** albums you plan to listen to, with an optional priority star and a note.
+- **The log:** every time you listened to an album, with year, first or last listen, favorite, format, genres and countries.
+- **The wishlist:** albums you plan to listen to, with an optional priority star.
 
 There is no account, no network access and no database. Everything is stored in tab-separated text files that you can read, edit and back up yourself.
 
@@ -106,7 +106,7 @@ Example:
 └───┴────────────┴──────────────┴──────────┴──────┴────────┴────────┴───┴────────┘
 ```
 
-(The real table has more columns: genre, country and note.)
+(The real table has more columns: genre and country.)
 
 ### Logging an album you already logged
 
@@ -129,12 +129,11 @@ For a repeat listen, the script:
 
 1. prints the saved details and how many times you logged the album, with the first and last dates,
 2. asks about each saved field, one at a time: **favorite, format, genres and countries**. The question is, for example, `Format: vinyl. Change it? [y/N]`. The default is no, so Enter (or `n`) keeps the saved value and moves on. Type `y` to open the normal prompt, with the saved value as the default,
-3. shows the saved **note** and asks `Add a new note? [y/N]`. The default is no. If you say yes, your text is added after the old one, separated by ` | `, so the old note is never erased,
-4. uses **today's date** automatically, and tells you which time this is, for example `logging it for the 3rd time on 2026-11-25`.
+3. uses **today's date** automatically, and tells you which time this is, for example `logging it for the 3rd time on 2026-11-25`.
 
 Artist, album and year are not asked again. If one of them was entered wrongly, correct it in `log.tsv` (see [Editing by hand](#editing-by-hand)) or with `albumlog edit ID`.
 
-Details are the same on every entry of an album. If you change them while logging, the change is saved on all of its entries, so the list never disagrees with itself. This means the note belongs to the album, not to a single listen.
+Details are the same on every entry of an album. If you change them while logging, the change is saved on all of its entries, so the list never disagrees with itself.
 
 ## Adding an album
 
@@ -150,7 +149,6 @@ For a new album (Esc in fzf), `albumlog add` asks for each field in this order. 
 | Format        | yes      | `digital` by default. See [Format](#format).           |
 | Genres        | no       | Comma-separated.                                       |
 | Countries     | no       | Enter opens the fzf menu, `s` skips, or type codes or names. |
-| Note          | no       | Free text.                                             |
 | Date          | yes      | `YYYY-MM-DD`. The default is today.                    |
 
 ## Editing and removing
@@ -161,7 +159,7 @@ albumlog fav 12      # toggle the favorite heart for the whole album
 albumlog rm 12       # remove an entry, or all entries of the album
 ```
 
-- **`edit`:** it asks every field, including artist, album and year, with the current values as defaults (Enter keeps a value). For optional fields (year, genres, countries and note), type `-` to clear the value. At the Countries prompt, Enter opens the chooser, so press `s` to keep the saved countries. The date and listen type change only that entry. The other fields, including the artist and album names, are applied to every entry of the album. Unlike a repeat listen, `edit` can replace the note.
+- **`edit`:** it asks every field, including artist, album and year, with the current values as defaults (Enter keeps a value). For optional fields (year and genres), type `-` to clear the value. At the Countries prompt, Enter opens the chooser, so press `s` to keep the saved countries and `-` to clear them. The date and listen type change only that entry. The other fields, including the artist and album names, are applied to every entry of the album.
 - **`fav`:** the heart is switched for every entry of the album.
 - **`rm`:** if the album has only one entry, you confirm with `y`. If it has several, you choose: `o` removes only that entry, `a` removes all of them, `c` cancels.
 
@@ -194,7 +192,7 @@ albumlog -f -F vinyl -c jp       # filters can be combined
 | `-F`               | One format: digital, vinyl, CD or cassette                           |
 | `-t`               | One genre. It must match a whole tag, so `rock` does not match `post-rock`. |
 | `-c`               | One country, as a code or a name (`jp` or `japan`)                   |
-| `-g`               | Search artist, album, year, format, genres, countries and note       |
+| `-g`               | Search artist, album, year, format, genres and countries             |
 | `-n`               | Rows per page. The default fits the terminal.                        |
 | `--no-page`        | Print everything once, without the navigation prompt                 |
 
@@ -262,10 +260,10 @@ The wishlist is for albums you plan to hear. It is a separate file, with its own
 
 ```bash
 albumlog wish                    # show the wishlist (same as wish list)
-albumlog wish add                # artist, album, priority, optional note
+albumlog wish add                # artist, album, priority
 albumlog wish -p                 # priority albums only
 albumlog wish -s priority        # priority first
-albumlog wish -g keyword         # search artist, album and note
+albumlog wish -g keyword         # search artist and album
 albumlog wish star 3             # toggle the ★ on entry 3
 albumlog wish edit 3             # edit entry 3
 albumlog wish rm 3               # remove entry 3
@@ -278,7 +276,7 @@ How it works:
 
 - **Date added:** it is saved automatically and never asked. The default order is oldest first, so the list works like a queue.
 - **`wish add` checks:** an album already on the wishlist is refused. An album already in your log shows its last date and asks you to confirm.
-- **`wish done`:** it logs the album without opening the fzf search, because the album is already known. A new album gets the full questions, with artist, album and note prefilled. An album already in your log gets the repeat flow described above, and the wishlist note is not used. The entry is saved in the log first, then removed from the wishlist, so an interruption cannot lose it.
+- **`wish done`:** it logs the album without opening the fzf search, because the album is already known. A new album gets the full questions, with artist and album prefilled. An album already in your log gets the repeat flow described above. The entry is saved in the log first, then removed from the wishlist, so an interruption cannot lose it.
 - **Sort values:** `-s` accepts `added`, `priority`, `artist` and `album`.
 
 ## Fields in detail
@@ -336,12 +334,6 @@ In the fzf menu, type part of a name or a code, press Tab to mark several countr
 - Common aliases work: `uk`, `usa`, `czech republic`, `turkey` and `ivory coast`.
 - England, Scotland, Wales and Northern Ireland have no code of their own and are saved as `GB`.
 
-### Note
-
-- A note is free text, shared by all entries of an album.
-- When you log an album again, the old note is kept. If you add a new one, it is appended after ` | `.
-- `albumlog edit ID` can replace or clear the note.
-
 ### Symbols
 
 - ♥ marks a favorite in the log.
@@ -371,20 +363,20 @@ Both are UTF-8 text with one tab-separated row per entry and a header row. In `l
 `log.tsv` columns:
 
 ```
-date  artist  album  year  listen  favorite  format  genre  country  note
+date  artist  album  year  listen  favorite  format  genre  country
 ```
 
 `wishlist.tsv` columns:
 
 ```
-added  artist  album  priority  note
+added  artist  album  priority
 ```
 
 Example rows in `log.tsv` (the same album logged twice):
 
 ```
-2026-11-17	Dinosaur Jr.	Dinosaur	1985	first	yes	vinyl	indie rock, noise pop	US	Great debut
-2026-11-19	Dinosaur Jr.	Dinosaur	1985	last	yes	vinyl	indie rock, noise pop	US	Great debut
+2026-11-17	Dinosaur Jr.	Dinosaur	1985	first	yes	vinyl	indie rock	US
+2026-11-19	Dinosaur Jr.	Dinosaur	1985	last	yes	vinyl	indie rock	US
 ```
 
 ### Editing by hand
@@ -444,11 +436,10 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 
 - **IDs are row positions.** The `#` number is not saved in the file. It is counted each time the script runs, so it can change after a removal. For example, after `albumlog rm 3`, entries 4, 5 and 6 become 3, 4 and 5. Check the `#` column before using `fav`, `edit`, `rm` or `wish star`.
 - **The list shows the first entry.** The `#` of an album is its first entry's number. Use `albumlog --all` to find the number of a specific listen.
-- **Notes belong to the album.** A note is shared by all entries of an album, not kept per listen.
 - **Merging by renaming.** If you rename an album so that it matches another logged album, the two are listed as one.
 - **Artist and album spelling.** A repeat is recognized by exact name (ignoring capitals), so a typo creates a separate album. Fix it in `log.tsv`.
 - **No time of day.** Only the date is stored.
-- **No rating.** This is intentional.
+- **No rating and no notes.** This is intentional.
 - **Single user.** There is no locking, so avoid running two write commands at the same moment.
 - **Country list.** It follows ISO 3166-1 and has no entries for England, Scotland, Wales or Kosovo.
 
