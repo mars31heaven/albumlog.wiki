@@ -21,6 +21,7 @@ This page is the full guide. For a quick reference in the terminal, run `albumlo
 - [Browsing the log](#browsing-the-log)
 - [Summaries and stats](#summaries-and-stats)
 - [The wishlist](#the-wishlist)
+- [Playing albums in MPD](#playing-albums-in-mpd)
 - [Fields in detail](#fields-in-detail)
 - [Typing at the prompts](#typing-at-the-prompts)
 - [Data files](#data-files)
@@ -36,8 +37,9 @@ This page is the full guide. For a quick reference in the terminal, run `albumlo
 - Fuzzy search of your logged albums when you add: pick one to log it again in a few keystrokes.
 - Boxed, paged tables that you can sort and filter from the keyboard.
 - Sort by most logged, date, artist, album, year or favorite, and filter by format, genre, country and more.
-- Fuzzy country picker with fzf. The file stores only ISO 3166-1 alpha-2 codes.
+- Fuzzy country picker with fzf. The file stores only ISO 3166-1 alpha-2 country codes.
 - A separate wishlist with a priority star, a random pick and a one-step move into the log.
+- Optional MPD integration: search and play digital albums from the log, or any wishlist album, with fuzzy matching.
 - Summaries per artist, year, genre, country and format, plus a `stats` overview.
 - Plain text storage, safe writes and no dependencies besides Python.
 
@@ -45,6 +47,7 @@ This page is the full guide. For a quick reference in the terminal, run `albumlo
 
 - Python 3.8 or newer. It uses only the standard library.
 - Optional but recommended: [fzf](https://github.com/junegunn/fzf). It powers the logged-album search in `add` and the country menu. Without it, you type artist, album and countries instead.
+- Optional: a running [MPD](https://www.musicpd.org/) 0.21 or newer, for the `play` features. No `mpc` or Python module is needed.
 - A terminal with a UTF-8 locale. The tables use box-drawing characters, and the favorite and priority marks are ♥ and ★.
 
 ## Installation
@@ -81,6 +84,8 @@ albumlog stats        # totals for the log and the wishlist
 albumlog wish add     # add an album to the wishlist
 albumlog wish pick    # pick something to listen to
 albumlog wish done 3  # move wishlist entry 3 into the log
+albumlog play pick    # play a random digital album in MPD
+albumlog wish play 3  # search and play wishlist entry 3 in MPD
 ```
 
 Running `albumlog` with no command is the same as `albumlog list`.
@@ -213,6 +218,7 @@ In a terminal, the list is paged. At the prompt, type one of:
 | `y`          | Sort by year              |
 | `t`          | Most logged first         |
 | `r`          | Reverse the current order |
+| `l`          | Play an album in MPD (`l 12` plays #12; `l` alone asks for the number) |
 | `q`          | Quit                      |
 
 When the output is piped, for example `albumlog | less`, the script prints one full table with no prompt.
@@ -269,6 +275,7 @@ albumlog wish edit 3             # edit entry 3
 albumlog wish rm 3               # remove entry 3
 albumlog wish pick               # pick a random album
 albumlog wish pick -p            # pick among priority albums only
+albumlog wish play 3             # search and play entry 3 in MPD
 albumlog wish done 3             # you listened to it: move it into the log
 ```
 
@@ -277,7 +284,63 @@ How it works:
 - **Date added:** it is saved automatically and never asked. The default order is oldest first, so the list works like a queue.
 - **`wish add` checks:** an album already on the wishlist is refused. An album already in your log shows its last date and asks you to confirm.
 - **`wish done`:** it logs the album without opening the fzf search, because the album is already known. A new album gets the full questions, with artist and album prefilled. An album already in your log gets the repeat flow described above. The entry is saved in the log first, then removed from the wishlist, so an interruption cannot lose it.
+- **`wish pick`:** after showing the random album, it asks `Search and play it in MPD? [y/N]`. The question is skipped when MPD is not running or when the output is not a terminal.
+- **`wish play ID`:** it searches MPD for that entry and plays it. If MPD is not running, it says it will not work.
 - **Sort values:** `-s` accepts `added`, `priority`, `artist` and `album`.
+
+## Playing albums in MPD
+
+albumlog can search your [MPD](https://www.musicpd.org/) database and play an album. It talks to MPD directly, so it needs nothing beyond a running MPD 0.21 or newer.
+
+### Commands
+
+```bash
+albumlog play 12          # play logged album 12
+albumlog play pick        # play a random digital album
+albumlog play pick fav    # play a random digital favorite
+albumlog wish play 3      # play wishlist entry 3
+albumlog wish pick        # random wishlist album, then "Search and play it in MPD? [y/N]"
+```
+
+In the list, type `l` at the navigation prompt, then the `#` number (or `l 12` in one go).
+
+### Which albums are searched
+
+- **Log:** only albums logged as `digital`. Vinyl, CD and cassette albums are most likely not in MPD, so albumlog refuses them with a message.
+- **Wishlist:** every entry, because the wishlist has no format.
+- `play pick fav` chooses among digital albums marked ♥.
+
+### How the search works
+
+The match is fuzzy because not every album is tagged the way you typed it. Capitals, accents, punctuation, `&` versus `and`, a leading "The" and bracketed text such as "(Deluxe Edition)" are ignored. Artist (album artist or track artist) counts 40% and album 60%.
+
+| Result                                   | What happens                                                                 |
+|------------------------------------------|------------------------------------------------------------------------------|
+| One match of 95% or better               | Plays immediately.                                                           |
+| Several or uncertain matches             | Shows a numbered list with year, genre, track count, formats, match percentage and folder path (no tracklist). Type a number to play it, or Enter to cancel. |
+| Nothing close                            | Prints `not found in the MPD database`.                                      |
+
+Playing **replaces the MPD queue** with the album (sorted by disc and track) and starts playback.
+
+### Folder paths
+
+MPD reports paths relative to its music directory. The full path is shown when MPD returns its `music_directory` (this only works over a local socket) or when you set `MPD_MUSIC_DIR`.
+
+### When MPD is not running
+
+- `albumlog wish play ID` and `albumlog play ...` print that they will not work because no MPD service is running.
+- `albumlog wish pick` does not ask the play question.
+- In the list, `l` prints the same message.
+
+### Connection settings
+
+| Variable        | Meaning                                                      |
+|-----------------|--------------------------------------------------------------|
+| `MPD_HOST`      | Host or socket path. `password@host` is accepted.            |
+| `MPD_PORT`      | Port (default 6600).                                         |
+| `MPD_MUSIC_DIR` | Optional. Used to show full folder paths when MPD does not report them. |
+
+If `MPD_HOST` is not set, albumlog tries `/run/mpd/socket`, `$XDG_RUNTIME_DIR/mpd/socket` and `localhost:6600`.
 
 ## Fields in detail
 
@@ -308,6 +371,7 @@ How it works:
 - The default is `digital`.
 - `c` is not accepted because it could mean CD or cassette.
 - Entries with no format, such as those from an older file, count as `digital`.
+- Only `digital` albums are searched in MPD.
 
 ### Genres
 
@@ -424,11 +488,13 @@ albumlog [command] [options]
 | `edit ID`             | Edit an entry; album details apply to all its entries    |
 | `fav ID`              | Toggle the favorite heart for the album                  |
 | `rm ID`               | Remove an entry, or all entries of the album             |
+| `play ID`             | Search and play a digital logged album in MPD            |
+| `play pick [fav]`     | Play a random digital album, or a random digital favorite |
 | `artists`             | Summary per artist                                       |
 | `years`               | Summary per year                                         |
 | `tags [kind]`         | Summary per `genre` (default), `country` or `format`     |
 | `stats`               | Totals for the log and the wishlist (also `--stats`)     |
-| `wish [command]`      | The wishlist: `list`, `add`, `edit`, `star`, `rm`, `done`, `pick` |
+| `wish [command]`      | The wishlist: `list`, `add`, `edit`, `star`, `rm`, `done`, `pick`, `play` |
 
 Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wish -h` for a single command.
 
@@ -442,6 +508,8 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 - **No rating and no notes.** This is intentional.
 - **Single user.** There is no locking, so avoid running two write commands at the same moment.
 - **Country list.** It follows ISO 3166-1 and has no entries for England, Scotland, Wales or Kosovo.
+- **MPD matching depends on tags.** Badly tagged albums may be listed with a low match percentage or reported as not found.
+- **Playing replaces the MPD queue.**
 
 ## Troubleshooting
 
@@ -459,3 +527,7 @@ Run `albumlog -h` for the full help text, or `albumlog list -h` and `albumlog wi
 | `no entries`                              | The log is empty, or the filters match nothing. Remove a filter or add an entry. |
 | Accents look wrong in a spreadsheet       | Choose UTF-8 as the file encoding when opening the file.                   |
 | Wrong entry changed                       | IDs shift after a removal. Run `albumlog` again and check the `#` column.  |
+| `MPD is not running on this machine`      | Start MPD, or set `MPD_HOST` and `MPD_PORT` to where it runs.              |
+| `not found in the MPD database`           | The album is not in MPD, or its tags differ a lot. Update the MPD database (for example `mpc update`) or check the tags. |
+| `is logged as vinyl; only digital albums are searched in MPD` | Only albums logged as digital are searched. Change the format with `albumlog edit ID` if you also own it digitally. |
+| Folder shows a relative path              | MPD did not report its music directory. Set `MPD_MUSIC_DIR` to see full paths. |
